@@ -56,11 +56,9 @@ def samples(config):
         cars.append((t, services.lognormvariate(mu, SIGMA)))
 
 
-def schedule(config, cars, trace=False):
-    """Schedule ordered (arrival, service duration) pairs from a validated scenario."""
-    lo = config["warmup_s"]
-    hi = lo + config["duration_s"]
-    headway = 3600 / exit_capacity(config)
+def toll_completions(config, cars):
+    """Without spillback, neither the entry queue nor payment order depends on alpha."""
+    hi = config["warmup_s"] + config["duration_s"]
     free = [(0.0, i + 1) for i in range(config["booths"])]
     paid = []
     previous = 0.0
@@ -74,10 +72,18 @@ def schedule(config, cars, trace=False):
         heapq.heapreplace(free, (finish, booth))
         paid.append((finish, i, booth, arrival, start))
 
+    paid.sort()  # (finish, id) uniquely determines exit order
+    return paid
+
+
+def discharge(config, paid, trace=False):
+    """Apply one exit headway to a payment stream without mutating it."""
+    lo = config["warmup_s"]
+    hi = lo + config["duration_s"]
+    headway = 3600 / exit_capacity(config)
     events = [None] * len(paid) if trace else []
     count = departures = backlog = 0
     wait = delay = total = last_exit = 0.0
-    paid.sort()  # (finish, id) uniquely determines exit order
     for finish, i, booth, arrival, start in paid:
         merge = max(finish, last_exit)
         last_exit = merge + headway
@@ -103,6 +109,11 @@ def schedule(config, cars, trace=False):
                    avg_total_time_s=total / count,
                    throughput_vph=departures * 3600 / config["duration_s"], backlog=backlog)
     return {"metrics": metrics, "events": events}
+
+
+def schedule(config, cars, trace=False):
+    """Schedule ordered (arrival, service duration) pairs from a validated scenario."""
+    return discharge(config, toll_completions(config, cars), trace)
 
 
 def simulate(config, trace=False):
