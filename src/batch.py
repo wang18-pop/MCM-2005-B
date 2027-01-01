@@ -9,11 +9,11 @@ import shutil
 import statistics
 import tempfile
 from fractions import Fraction
-from itertools import groupby, product
+from itertools import groupby
 from operator import itemgetter
 from pathlib import Path
 
-from .engine import samples, schedule, simulate, validate
+from .engine import discharge, samples, simulate, toll_completions, validate
 
 EXAMPLES = """Examples:
   python -m src.batch --config configs/default.json --demo
@@ -48,16 +48,20 @@ def experiments(config):
 
     runs = []
     first = config["random_seed"]
-    for rate, seed in product(config["rate_grid"], range(first, first + repeats)):
-        scenario = dict(config, arrival_rate_vph=rate, random_seed=seed)
-        cars = samples(scenario)
-        for alpha, booths in product(config["alpha_grid"], config["booth_grid"]):
-            case = dict(scenario, alpha=alpha, booths=booths)
-            validate(case)
-            row = schedule(case, cars)["metrics"]
-            if any(not math.isfinite(row[k]) or row[k] < 0 for k in MEASURES):
-                raise ValueError(f"invalid metrics for {alpha}, {rate}, {booths}, {seed}")
-            runs.append(row)
+    for rate in config["rate_grid"]:
+        for seed in range(first, first + repeats):
+            scenario = dict(config, arrival_rate_vph=rate, random_seed=seed)
+            cars = samples(scenario)
+            for booths in config["booth_grid"]:
+                entry = dict(scenario, booths=booths)
+                paid = toll_completions(entry, cars)
+                for alpha in config["alpha_grid"]:
+                    case = dict(entry, alpha=alpha)
+                    validate(case)
+                    row = discharge(case, paid)["metrics"]
+                    if any(not math.isfinite(row[k]) or row[k] < 0 for k in MEASURES):
+                        raise ValueError(f"invalid metrics for {alpha}, {rate}, {booths}, {seed}")
+                    runs.append(row)
 
     runs.sort(key=itemgetter(*KEY, "seed"))
     summary = []
