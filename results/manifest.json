@@ -1,0 +1,65 @@
+{
+  "version": "1.0",
+  "config": {
+    "version": "1.0",
+    "lanes": 4,
+    "booths": 8,
+    "arrival_rate_vph": 1800,
+    "service_time_s": 10,
+    "merge_capacity_vph": 3600,
+    "alpha": 0.25,
+    "warmup_s": 600,
+    "duration_s": 3600,
+    "random_seed": 42,
+    "booth_grid": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "rate_grid": [
+      900,
+      1350,
+      1800,
+      2400,
+      3000
+    ],
+    "repeats": 20,
+    "alpha_grid": [
+      0,
+      0.125,
+      0.25,
+      0.375
+    ]
+  },
+  "rows": {
+    "runs.csv": 3600,
+    "summary.csv": 180,
+    "best.csv": 20
+  },
+  "command": [
+    "python",
+    "-m",
+    "src.batch",
+    "--config",
+    "configs\\default.json",
+    "--full"
+  ],
+  "python": "3.11.16",
+  "system": "Windows",
+  "machine": "AMD64",
+  "sha256_lf": {
+    "runs.csv": "897d0dec7bf3289d387d8c9e799319d4ba7505c43cc93b5d6a48face58d86759",
+    "summary.csv": "b5cba64089b5e350cf7f83343e64162159e9e45885950e9d4dab5db61db46b1a",
+    "best.csv": "3eafd559c9554c6dab40a40526653cea11c29a11b02a5237d2262aa0e522110e"
+  },
+  "source_sha256_lf": {
+    "batch.py": "52515e6cfbdfbf25381ce7a8889b7196a3013b8691afc0a4f7b67d7bb5e7c595",
+    "engine.py": "c4923c509041478561bafb6f9d1767875e15d4b20f44d89ff6951351c48c0ba0"
+  }
+}
