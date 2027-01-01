@@ -2,6 +2,7 @@
 import heapq
 import math
 import random
+import sys
 
 SIGMA = math.sqrt(math.log1p(0.3 ** 2))
 
@@ -18,13 +19,18 @@ def validate(config):
                 "duration_s", "warmup_s", "alpha"):
         x = config.get(key)
         zero_ok = key in ("warmup_s", "alpha")
-        if type(x) not in (int, float) or not math.isfinite(x) or x < 0 or (not zero_ok and x == 0):
+        if type(x) not in (int, float) or not 0 <= x <= sys.float_info.max or (not zero_ok and x == 0):
             raise ValueError(f"{key} must be finite and {'nonnegative' if zero_ok else 'positive'}")
     end = config["warmup_s"] + config["duration_s"]
-    if not math.isfinite(end) or end <= config["warmup_s"]:
+    if not config["warmup_s"] < end <= sys.float_info.max:
         raise ValueError("invalid observation window")
-    if config["arrival_rate_vph"] / 3600 == 0 or exit_capacity(config) == 0:
+    if config["booths"] > sys.maxsize:
+        raise ValueError("too many booths")
+    rate = config["arrival_rate_vph"] / 3600
+    if rate == 0 or exit_capacity(config) == 0:
         raise ValueError("rate or capacity too small")
+    if rate * end > sys.maxsize:
+        raise ValueError("scenario exceeds addressable list size")
 
 
 def exit_capacity(config):
@@ -89,6 +95,8 @@ def schedule(config, cars, trace=False):
                                  paid_s=finish, merge_s=merge, exit_s=last_exit)
     if not count:
         raise ValueError("no arrivals in the observation window")
+    if not all(map(math.isfinite, (wait, delay, total))):
+        raise ValueError("time accumulation overflow")
     metrics = dict(alpha=config["alpha"], arrival_rate_vph=config["arrival_rate_vph"],
                    booths=config["booths"], seed=config["random_seed"],
                    avg_wait_s=wait / count, avg_merge_delay_s=delay / count,

@@ -50,7 +50,32 @@ class EngineTests(unittest.TestCase):
     def test_invalid(self):
         for k, v in (("lanes", 0), ("booths", 3), ("booths", 5.0), ("alpha", -1),
                      ("warmup_s", -1), ("random_seed", True), ("duration_s", 0),
-                     ("arrival_rate_vph", 0), ("service_time_s", None),
+                     ("arrival_rate_vph", 0), ("service_time_s", None), ("service_time_s", 10**400),
                      ("merge_capacity_vph", 0), ("alpha", float("nan")), ("duration_s", float("inf"))):
             with self.subTest(k=k), self.assertRaises(ValueError):
                 simulate(dict(CONFIG, **{k: v}))
+
+    def test_event_invariants(self):
+        for b, rate in [(4, 3000), (8, 1800), (12, 3000)]:
+            result = simulate(dict(CONFIG, booths=b, arrival_rate_vph=rate), True)
+            events = result["events"]
+            available = [0] * b
+            for i, e in enumerate(events, 1):
+                a, start, paid, merge, end = (e[k + "_s"] for k in
+                                              ("arrival", "start", "paid", "merge", "exit"))
+                self.assertEqual(e["id"], i)
+                self.assertTrue(0 <= a < 4200 and a <= start < paid <= merge < end)
+                self.assertAlmostEqual(end - a, (start-a) + (paid-start) + (merge-paid) + (end-merge))
+                j = available.index(min(available))
+                self.assertEqual(e["booth"], j + 1)
+                self.assertEqual(start, max(a, available[j]))
+                available[j] = paid
+            last = 0
+            for e in sorted(events, key=lambda x: x["paid_s"]):
+                self.assertEqual(e["merge_s"], max(last, e["paid_s"]))
+                last = e["exit_s"]
+                self.assertAlmostEqual(last - e["merge_s"], 1 + 0.25 * (b/4 - 1))
+            m = result["metrics"]
+            before = sum(e["exit_s"] < 600 for e in events)
+            self.assertEqual(len(events), before + m["throughput_vph"] + m["backlog"])
+            self.assertEqual(m["backlog"], sum(e["exit_s"] >= 4200 for e in events))

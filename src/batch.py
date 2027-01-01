@@ -1,28 +1,147 @@
 """Run toll plaza simulations from the repository root."""
 import argparse
+import csv
+import hashlib
 import json
+import math
+import platform
+import shutil
+import statistics
 import tempfile
+from fractions import Fraction
+from itertools import groupby, product
+from operator import itemgetter
 from pathlib import Path
 
-from .engine import simulate
+from .engine import samples, schedule, simulate, validate
+
+EXAMPLES = """Examples:
+  python -m src.batch --config configs/default.json --demo
+  python -m src.batch --config configs/default.json --full"""
+KEY = ("alpha", "arrival_rate_vph", "booths")
+MEASURES = ("avg_wait_s", "avg_merge_delay_s", "avg_total_time_s", "throughput_vph", "backlog")
+
+
+def feasible(config):
+    # Compare decimal inputs exactly, including at the strict capacity limits.
+    rate, service, cap, alpha = (Fraction(str(config[k])) for k in
+                                 ("arrival_rate_vph", "service_time_s", "merge_capacity_vph", "alpha"))
+    b, lanes = config["booths"], config["lanes"]
+    return rate * service < 3600 * b and rate * (lanes + alpha * (b - lanes)) < cap * lanes
+
+
+def experiments(config):
+    validate(config)
+    if config.get("version") != "1.0":
+        raise ValueError("expected config version 1.0")
+    repeats = config.get("repeats")
+    if type(repeats) is not int or repeats < 2:
+        raise ValueError("repeats must be an integer >= 2 for sample SD")
+    for name, field in zip(("alpha_grid", "rate_grid", "booth_grid"), KEY):
+        values = config.get(name)
+        if not isinstance(values, list) or not values:
+            raise ValueError(f"{name} must be a nonempty list")
+        for value in values:
+            validate(dict(config, **{field: value}))
+        if len(set(values)) != len(values):
+            raise ValueError(f"duplicate values in {name}")
+
+    runs = []
+    first = config["random_seed"]
+    for rate, seed in product(config["rate_grid"], range(first, first + repeats)):
+        scenario = dict(config, arrival_rate_vph=rate, random_seed=seed)
+        cars = samples(scenario)
+        for alpha, booths in product(config["alpha_grid"], config["booth_grid"]):
+            case = dict(scenario, alpha=alpha, booths=booths)
+            validate(case)
+            row = schedule(case, cars)["metrics"]
+            if any(not math.isfinite(row[k]) or row[k] < 0 for k in MEASURES):
+                raise ValueError(f"invalid metrics for {alpha}, {rate}, {booths}, {seed}")
+            runs.append(row)
+
+    runs.sort(key=itemgetter(*KEY, "seed"))
+    summary = []
+    for key, group in groupby(runs, itemgetter(*KEY)):
+        rows = list(group)
+        row = dict(zip(KEY, key))
+        valid = int(feasible(config | row))
+        row.update({k: statistics.mean(r[k] for r in rows) for k in MEASURES})
+        row["sd_total_s"] = statistics.stdev(r["avg_total_time_s"] for r in rows)
+        row["feasible"] = valid
+        summary.append(row)
+
+    best = []
+    for (alpha, rate), group in groupby(summary, itemgetter(*KEY[:2])):
+        winner = min((r for r in group if r["feasible"]),
+                     key=itemgetter("avg_total_time_s", "booths"), default=None)
+        best.append(dict(alpha=alpha, arrival_rate_vph=rate,
+                         best_booths=winner["booths"] if winner else "",
+                         status="ok" if winner else "overloaded"))
+    return {"runs.csv": runs, "summary.csv": summary, "best.csv": best}
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def publish(tmp, out, names):
+    # One writer. Replace the manifest last so interrupted sets can be detected.
+    replaced = []
+    try:
+        for name in names:
+            dest = out / name
+            backup = tmp / (name + ".old")
+            if dest.exists():
+                shutil.copyfile(dest, backup)
+            (tmp / name).replace(dest)
+            replaced.append((dest, backup))
+    except (OSError, KeyboardInterrupt):
+        for dest, backup in reversed(replaced):
+            if backup.exists():
+                backup.replace(dest)
+            else:
+                dest.unlink()
+        raise
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     epilog="Examples: python -m src.batch --config configs/default.json --demo")
-    parser.add_argument("--config", required=True, type=Path)
-    parser.add_argument("--demo", required=True, action="store_true", help="write results/demo.json")
+    parser = argparse.ArgumentParser(description=__doc__, usage="%(prog)s --config FILE (--demo | --full)\n" + EXAMPLES,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--config", required=True, type=Path, help="UTF-8 configuration file")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--demo", action="store_true", help="write results/demo.json")
+    mode.add_argument("--full", action="store_true", help="write three CSVs and results/manifest.json")
     args = parser.parse_args()
     try:
         config = json.loads(args.config.read_text(encoding="utf-8"))
-        demo = simulate(config, trace=True)
         out = Path("results")
         out.mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=out) as tmp:
-            path = Path(tmp) / "demo.json"
-            path.write_text(json.dumps(demo, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
-            path.replace(out / path.name)
-        print(json.dumps(demo["metrics"]))
+        with tempfile.TemporaryDirectory(dir=out) as directory:
+            tmp = Path(directory)
+            if args.demo:
+                data = simulate(config, trace=True)
+                name, info = "demo.json", data["metrics"]
+                files = []
+            else:
+                tables = experiments(config)
+                for filename, rows in tables.items():
+                    with (tmp / filename).open("w", encoding="utf-8", newline="") as handle:
+                        writer = csv.DictWriter(handle, fieldnames=list(rows[0]), lineterminator="\n")
+                        writer.writeheader()
+                        writer.writerows(rows)
+                files = list(tables)
+                info = {k: len(v) for k, v in tables.items()}
+                name = "manifest.json"
+                data = dict(version=config["version"], config=config, rows=info,
+                            command=["python", "-m", "src.batch", "--config", str(args.config), "--full"],
+                            python=platform.python_version(), system=platform.system(),
+                            machine=platform.machine(), sha256_lf={k: digest(tmp / k) for k in files},
+                            source_sha256_lf={p.name: digest(p) for p in
+                                              (Path(__file__), Path(__file__).with_name("engine.py"))})
+            (tmp / name).write_text(json.dumps(data, allow_nan=False, indent=None if args.demo else 2)
+                                    + "\n", encoding="utf-8", newline="\n")
+            publish(tmp, out, files + [name])
+        print(json.dumps(info))
     except (OSError, ValueError, OverflowError) as exc:
         parser.error(str(exc))
 
