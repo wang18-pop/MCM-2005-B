@@ -27,7 +27,7 @@ header {background:white;border-bottom:1px solid var(--border)}
 .ready,.good {background:#e5f8ef;color:#047857}
 .demo,.banner {background:#fde68a;color:#78350f}
 .banner {position:sticky;top:0;z-index:5;text-align:center;border-radius:0;font-size:16px}
-.missing,.bad,#message,#sample {background:#fef2f2;color:#991b1b}
+.missing,.invalid,.bad,#message,#sample {background:#fef2f2;color:#991b1b}
 #message {margin-bottom:var(--gap);padding:14px}
 .warn {background:#fff1e5;color:#b9380c}
 .info {background:var(--tint);color:#1d4ed8}

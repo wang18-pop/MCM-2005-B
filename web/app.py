@@ -12,10 +12,12 @@ from flask import Flask, render_template, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from src import engine
+from src.batch import verify_manifest
 from .data_loader import FIXTURES, ROOT, read_summary
 
 GRIDS = {"alpha": "alpha_grid", "arrival_rate_vph": "rate_grid", "booths": "booth_grid"}
-SOURCES = {"ready": "正式实验数据", "missing": "等待实验数据", "demo": "演示数据"}
+SOURCES = {"ready": "正式实验数据", "missing": "等待实验数据", "invalid": "实验数据校验失败",
+           "demo": "演示数据"}
 
 
 def unique_object(pairs):
@@ -60,8 +62,14 @@ def create_app(results_dir=None, config_path=None, demo_mode=False):
     def status():
         if demo:
             return "demo"
-        return "ready" if all((directory / name).is_file()
-                              for name in ("summary.csv", "best.csv")) else "missing"
+        try:
+            verify_manifest(directory, config)
+        except FileNotFoundError:
+            return "missing"
+        except (OSError, ValueError, KeyError, TypeError):
+            app.logger.exception("Invalid experiment manifest")
+            return "invalid"
+        return "ready"
 
     @app.get("/")
     def index():
@@ -81,8 +89,11 @@ def create_app(results_dir=None, config_path=None, demo_mode=False):
         except (ValueError, KeyError, InvalidOperation, RecursionError, RequestEntityTooLarge):
             return dict(error="请仅提供配置网格内的情景参数", code="INVALID_PARAMS"), 400
         try:
-            if status() == "missing":
+            state = status()
+            if state == "missing":
                 raise FileNotFoundError
+            if state == "invalid":
+                return dict(error=SOURCES[state], code="DATA_INVALID"), 503
             if not replay:
                 return dict(**read_summary(directory, config, **selected), is_demo_data=demo)
             params = {**config, **selected}

@@ -22,6 +22,9 @@ Thumbs.db
 
 # LaTeX 编译临时产物（保留源码与最终 PDF）
 paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.xdv
 paper/*.fdb_latexmk
 paper/*.fls
 paper/*.log

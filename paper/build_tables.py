@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
 import math
 import statistics as st
@@ -20,6 +19,10 @@ from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT))
+from src.batch import verify_manifest
+
 PAPER = Path(__file__).resolve().parent
 GEN = PAPER / "generated"
 RESULTS = ROOT / "results"
@@ -66,8 +69,10 @@ def read_csv(path: Path, cols: list[str]) -> list[dict]:
 
 def load_config() -> dict:
     cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    if not isinstance(cfg, dict):
+        fail("配置应为 JSON 对象")
     expected = {
-        "version": "1.0", "lanes": 4, "service_time_s": 10,
+        "version": "1.0", "lanes": 4, "booths": 8, "arrival_rate_vph": 1800, "service_time_s": 10,
         "merge_capacity_vph": 3600, "alpha": 0.25, "warmup_s": 600,
         "duration_s": 3600, "random_seed": 42, "repeats": 20,
         "booth_grid": [4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -75,7 +80,7 @@ def load_config() -> dict:
         "alpha_grid": [0, 0.125, 0.25, 0.375],
     }
     for k, v in expected.items():
-        if cfg.get(k) != v:
+        if json.dumps(cfg.get(k)) != json.dumps(v):
             fail(f"configs/default.json 的 {k} 与约定 v1.0 不符：{cfg.get(k)!r} != {v!r}")
     return cfg
 
@@ -106,7 +111,7 @@ def theory_bounds(alpha: Fraction, lam: int, cfg: dict) -> tuple[int, int | None
     else:
         bound = lanes * (1 + (Fraction(c0, lam) - 1) / alpha)  # B < bound
         upper = math.ceil(bound) - 1  # B ≤ ceil(bound)−1（严格小于）
-    feasible = [b for b in grid if theory_feasible(alpha, lam, b, cfg)]
+    feasible = [b for b in grid if b >= lower and (upper is None or b <= upper)]
     return lower, upper, feasible
 
 
@@ -117,7 +122,7 @@ def alpha_frac(a: float) -> Fraction:
 def load_and_validate(cfg: dict):
     for p in (RESULTS / "runs.csv", RESULTS / "summary.csv", RESULTS / "best.csv"):
         if not p.exists():
-            fail(f"缺少 {p.relative_to(ROOT)}")
+            fail(f"缺少 {p}")
     runs = read_csv(RESULTS / "runs.csv", RUNS_COLS)
     summary = read_csv(RESULTS / "summary.csv", SUMMARY_COLS)
     best = read_csv(RESULTS / "best.csv", BEST_COLS)
@@ -145,7 +150,7 @@ def load_and_validate(cfg: dict):
 
     run_map: dict[tuple, dict] = {}
     for r in runs:
-        a, lam, b, seed = float(r["alpha"]), int(float(r["arrival_rate_vph"])), int(r["booths"]), int(r["seed"])
+        a, lam, b, seed = float(r["alpha"]), int(r["arrival_rate_vph"]), int(r["booths"]), int(r["seed"])
         if a not in alphas or lam not in rates or b not in grids or seed not in seeds:
             fail(f"runs.csv 出现网格外键 {(a, lam, b, seed)}")
         key = (a, lam, b, seed)
@@ -163,7 +168,7 @@ def load_and_validate(cfg: dict):
 
     sum_map: dict[tuple, dict] = {}
     for r in summary:
-        a, lam, b = float(r["alpha"]), int(float(r["arrival_rate_vph"])), int(r["booths"])
+        a, lam, b = float(r["alpha"]), int(r["arrival_rate_vph"]), int(r["booths"])
         if a not in alphas or lam not in rates or b not in grids:
             fail(f"summary.csv 出现网格外键 {(a, lam, b)}")
         key = (a, lam, b)
@@ -206,7 +211,7 @@ def load_and_validate(cfg: dict):
     # 3) best.csv 与 summary 的选优一致（可行集内最小平均总时间，精确并列取小 B）
     best_map: dict[tuple, dict] = {}
     for r in best:
-        a, lam = float(r["alpha"]), int(float(r["arrival_rate_vph"]))
+        a, lam = float(r["alpha"]), int(r["arrival_rate_vph"])
         if a not in alphas or lam not in rates:
             fail(f"best.csv 出现网格外键 {(a, lam)}")
         key = (a, lam)
@@ -229,19 +234,7 @@ def load_and_validate(cfg: dict):
     if len(best_map) != n_best:
         fail("best.csv 组合不完整")
 
-    # 4) manifest.json 哈希（CRLF→LF 规范化后 SHA-256）
-    manifest = RESULTS / "manifest.json"
-    if manifest.exists():
-        man = json.loads(manifest.read_text(encoding="utf-8"))
-        for name, expect in man.get("sha256_lf", {}).items():
-            data = (RESULTS / name).read_bytes().replace(b"\r\n", b"\n")
-            got = hashlib.sha256(data).hexdigest()
-            if got != expect:
-                fail(f"manifest.json 中 {name} 的 SHA-256 不符：{got} != {expect}")
-        if man.get("rows", {}).get("runs.csv") != len(runs):
-            fail("manifest.json 的 rows 与 runs.csv 行数不一致")
-    else:
-        fail("缺少 results/manifest.json")
+    verify_manifest(RESULTS, cfg)
 
     return runs, summary, best, run_map, sum_map, best_map
 
@@ -290,7 +283,7 @@ def all_macro_names() -> list[str]:
     names += ["PairTotal", "PairNegCount", "PairNegSigCount", "FourIsBestCount",
               "PairNegAlpha", "PairNegRate", "PairNegB", "PairNegDiff", "PairNegLo", "PairNegHi",
               "FourMaxRate", "LaneCap", "NumRuns", "NumSummary", "NumBest",
-              "FeasibleCheckCount", "ScenarioCount", "AZeroBestE", "AZeroTE"]
+              "ThrETwelve", "BoothCount", "FeasibleCheckCount", "ScenarioCount", "AZeroBestE", "AZeroTE"]
     return names
 
 
@@ -349,12 +342,12 @@ def build(cfg: dict, final: bool) -> int:
             lines.append(f"{lam} & {mark(s4)} & {mark(s8)} & 无可行方案 & -- & -- & 全过载 $^\\dagger$ \\\\")
         else:
             tb = best_t[lam]
+            d = s4["avg_total_time_s"] - tb
             if e4:
-                d = s4["avg_total_time_s"] - tb
                 cell = f"${d:+.3f}$"
                 verdict = "扩窗更快"
             else:
-                cell = "--"
+                cell = f"${d:+.3f}^\\dagger$"
                 verdict = "4 窗过载 $^\\dagger$"
             lines.append(f"{lam} & {mark(s4)} & {mark(s8)} & {bs} & {fmt(tb)} & {cell} & {verdict} \\\\")
     lines += [r"\bottomrule", r"\end{tabular}"]
@@ -532,8 +525,12 @@ def build(cfg: dict, final: bool) -> int:
             lower_cell = f"$B\\ge {lower}$" if lower <= cfg["booth_grid"][-1] else "无下界约束"
             flines.append(f"${a}$ & {lam} & {lower_cell} & {ub} & {fset} & {same} \\\\")
     flines += [r"\bottomrule", r"\end{tabular}"]
+    if ok_all != len(alphas) * len(rates):
+        fail("闭式界限与逐点容量判定不一致")
     write("tab-feasible.tex", "\n".join(flines) + "\n")
     macros["FeasibleCheckCount"] = str(ok_all)
+    macros["ThrETwelve"] = f"{sum_map[(main_alpha, 3000, 12)]['throughput_vph']:.2f}"
+    macros["BoothCount"] = str(len(cfg["booth_grid"]))
     macros["ScenarioCount"] = str(len(alphas) * len(rates))
 
     # ---------- 状态与宏文件 ----------
@@ -568,21 +565,19 @@ def build(cfg: dict, final: bool) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--final", action="store_true", help="正式模式：缺数据/缺图/不一致均报错")
-    ap.add_argument("--check", action="store_true", help="只校验并打印，不写文件")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--final", action="store_true", help="正式模式：缺数据/缺图/不一致均报错")
+    mode.add_argument("--check", action="store_true", help="只校验并打印，不写文件")
     args = ap.parse_args()
-    cfg = load_config()
-    if args.check:
-        runs, summary, best, run_map, sum_map, best_map = load_and_validate(cfg)
-        print(f"OK runs={len(runs)} summary={len(summary)} best={len(best)}")
-        return 0
     try:
+        cfg = load_config()
+        if args.check:
+            runs, summary, best, *_ = load_and_validate(cfg)
+            print(f"OK runs={len(runs)} summary={len(summary)} best={len(best)}")
+            return 0
         return build(cfg, args.final)
-    except DataError as e:
+    except (DataError, ValueError, OSError, RecursionError, csv.Error) as e:
         print(f"[build_tables] 错误：{e}", file=sys.stderr)
-        if args.final:
-            return 1
-        # 草稿模式：数据存在但不一致也要显式失败，避免把错误数据写进占位
         return 1
 
 

@@ -10,6 +10,10 @@ import warnings
 from itertools import product
 from pathlib import Path
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.batch import verify_manifest
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -321,6 +325,7 @@ def main():
         configure_style(args.font_name)
         cfg = read_config(args.config)
         summary, best = read_results(args.results_dir, cfg)
+        verify_manifest(args.results_dir, cfg)
         # 全部渲染成功后再落盘，后两张图缺字时也不会留下部分结果。
         images = {}
         with warnings.catch_warnings():
