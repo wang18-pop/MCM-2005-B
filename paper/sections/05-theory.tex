@@ -1,0 +1,70 @@
+\section{理论分析：可行窗口数的闭式界定}
+\label{sec:theory}
+
+\subsection{两个必要条件}
+
+\textbf{命题 1（入口容量条件）}\quad 设入口收费阶段为 $M/G/B$ 队列，平均服务时间 $s$ 秒，平均服务率为 $\mu=1/s$ 辆/秒每窗口。该阶段长期稳定的必要条件是平均服务能力严格大于到达率：
+\begin{equation}
+  \lambda < \frac{3600\,B}{s}
+  \quad\Longleftrightarrow\quad
+  B > \frac{\lambda s}{3600}.
+  \label{eq:entry}
+\end{equation}
+即窗口数必须严格大于 $\lambda s/3600$；按整数网格，$B_{\min}=\lfloor \lambda s/3600\rfloor+1$。例如 $\lambda=1800$ 辆/小时、$s=10$ 秒时，$4$ 窗口的收费能力仅 $3600\times 4/10=1440$ 辆/小时，$5$ 窗口恰为 $1800$ 辆/小时（不满足严格小于），故 $\lambda=1800$ 时必有 $B\ge 6$。
+
+\textbf{命题 2（出口容量条件）}\quad 出口等效通道每车占用 $h(B)=3600/C(B)$ 秒，长期稳定要求
+\begin{equation}
+  \lambda < C(B)=\frac{C_0}{1+\alpha\left(B/L-1\right)}.
+  \label{eq:exit}
+\end{equation}
+\begin{itemize}[leftmargin=*]
+  \item 当 $\alpha=0$ 时 $C(B)\equiv C_0$，式 \eqref{eq:exit} 退化为 $\lambda<C_0$，与 $B$ 无关；
+  \item 当 $\alpha>0$ 时，解出 $B$ 得 \emph{上} 界
+  \[
+    B < L\left[1+\frac{C_0/\lambda-1}{\alpha}\right].
+    \label{eq:exitbound}
+  \]
+\end{itemize}
+即合流摩擦越大，窗口开得越多，出口等效容量损失越多；$\alpha$ 足够大时“多开窗口”反而会使出口成为瓶颈。
+
+\subsection{可行集合的结构}
+
+综合命题 1、2，配置 $B$ 长期可行的充要条件（本题模型中）是
+\begin{equation}
+  \lambda<\min\left\{\frac{3600B}{s},\ \frac{C_0}{1+\alpha(B/L-1)}\right\},
+\end{equation}
+它把可行窗口数限制在一个区间：
+\begin{equation}
+  B_{\min}\le B \le B_{\max},\qquad
+  B_{\min}=\left\lfloor \frac{\lambda s}{3600}\right\rfloor+1,
+\end{equation}
+\begin{equation}
+  B_{\max}=\begin{cases}
+    \text{无上界}, & \alpha=0,\ \lambda<C_0,\\
+    \left\lceil L\left[1+\dfrac{C_0/\lambda-1}{\alpha}\right]\right\rceil-1, & \alpha>0,\ \lambda<C_0,\\
+    \text{空集}, & \lambda\ge C_0 .
+  \end{cases}
+\end{equation}
+可行集合为空意味着无论开多少窗口都不可能长期稳定——这只能通过降低需求、提高收费速度、增大基础容量或削弱合流摩擦来化解，而不是继续调整 $B$。
+
+两个典型判读：
+\begin{itemize}[leftmargin=*]
+  \item $\lambda=3000$、$\alpha=0.25$ 时，收费条件要求 $B>8.333$ 即 $B\ge 9$，出口条件给出 $B<7.2$ 即 $B\le 7$，两者矛盾，可行集合为空。此时即使开到 9 窗以上，入口等待下降也会被合流等待的上升抵消（见第 \ref{sec:results} 节明细表）。
+  \item $\lambda=3000$、$\alpha=0$ 时，出口条件只是 $\lambda<C_0=3600$ 自动成立，可行集合为 $B\ge 9$；推荐窗口数由平均总时间在 $\{9,10,11,12\}$ 内比较确定。
+\end{itemize}
+
+\subsection{为何会出现“内部最优”}
+
+当 $\alpha>0$ 时，收费能力 $3600B/s$ 随 $B$ 线性增长，而出口容量 $C(B)$ 随 $B$ 线性衰减（$h(B)$ 线性增长）。前者降低入口等待 $\overline{W}_q$，后者抬高每辆车（含合流等待与放行占用）的出口代价。二者方向相反，故平均总时间 $\overline{T}(B)$ 通常在可行区间内部出现最小值——这是“窗口不是越多越好”的机理，也是本文把 $\alpha$ 敏感性作为重点的原因。注意上述闭式条件只是\emph{可行性}筛选，不能代替仿真选优：例如 $\alpha=0$、$\lambda=900$ 时所有 $B\in\{4,\dots,12\}$ 都可行，但 $\overline{T}(B)$ 在 $B=10$ 处最小。
+
+\subsection{理论可行集合的逐点核查}
+
+表 \ref{tab:feasible} 把式 \eqref{eq:entry}、\eqref{eq:exit} 给出的理论可行集合与 $20$ 次重复仿真汇总表（\texttt{results/summary.csv}）中的 \texttt{feasible} 标记逐点比对：\NumSummary{} 条记录在 \ScenarioCount{} 个 $(\alpha,\lambda)$ 情景上全部一致（\FeasibleCheckCount/\ScenarioCount），说明仿真实现中可行性的判定与闭式条件没有偏差。
+
+\begin{table}[htbp]
+\centering
+\caption{各情景下理论可行窗口数集合（候选 $B\in\{4,\dots,12\}$）与仿真 \texttt{feasible} 标记的核查（$L=4$，$s=10$ 秒，$C_0=3600$ 辆/小时）}
+\label{tab:feasible}
+\footnotesize
+\input{generated/tab-feasible.tex}
+\end{table}

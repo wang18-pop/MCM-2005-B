@@ -1,0 +1,58 @@
+\section{模型建立}
+
+\subsection{入口收费阶段：共享队列的多窗口服务}
+
+设第 $i$ 辆车的到达时刻为 $a_i$，收费服务时长为 $S_i$（独立同分布，对数正态，均值 $s$、变异系数 $0.3$）。记窗口 $k$ 的当前空闲时刻为 $f_k$（初始为 $0$，即从空系统开始）。车辆按到达次序依次分配窗口：
+\begin{equation}
+  k_i=\arg\min_{k\in\{1,\dots,B\}} f_k,\qquad
+  b_i=\max\{a_i,\ f_{k_i}\},\qquad
+  c_i=b_i+S_i,\qquad
+  f_{k_i}\leftarrow c_i,
+\end{equation}
+其中 $\arg\min$ 在多个窗口空闲时刻相同时取编号较小者。$b_i$ 为开始收费时刻，$c_i$ 为结束收费时刻。这等价于一个共享一条 FCFS 队列、有 $B$ 个同质服务台的 $M/G/B$ 排队系统。
+
+\subsection{出口合流阶段：单一等效放行通道}
+
+所有完成收费的车辆进入出口缓冲，按 $(c_i,\ i)$ 的字典序（收费完成时刻优先，同一时刻按车号）排队等待放行。设按此顺序第 $j$ 辆开始放行时刻为 $d_{(j)}$、离开时刻为 $e_{(j)}$，则
+\begin{equation}
+  \begin{gathered}
+    d_{(1)}=c_{(1)},\qquad e_{(1)}=d_{(1)}+h(B),\\
+    d_{(j)}=\max\{c_{(j)},\ e_{(j-1)}\},\qquad e_{(j)}=d_{(j)}+h(B),\quad j\ge 2,
+  \end{gathered}
+\end{equation}
+其中 $h(B)=3600/C(B)$ 为每车放行占用时间。写回统一编号即得每辆车的五个时间戳 $(a_i,b_i,c_i,d_i,e_i)$。该阶段把 $L$ 条出口车道的总放行能力折算为一条等效通道；由于每个观察时刻系统状态只取决于收费完成时刻序列与 $h(B)$，仿真中同一窗口数下的收费调度可以复用于不同 $\alpha$，与约定一致。
+
+\subsection{时间分解与统计口径}
+
+对第 $i$ 辆车，各项时间按定义分解为
+\begin{equation}
+  t_i=\underbrace{(b_i-a_i)}_{\text{入口等待 }w_i}
+     +\underbrace{(c_i-b_i)}_{\text{收费服务 }S_i}
+     +\underbrace{(d_i-c_i)}_{\text{合流等待 }m_i}
+     +\underbrace{(e_i-d_i)}_{\text{放行通过 }h(B)}
+     =e_i-a_i .
+  \label{eq:decomp}
+\end{equation}
+式 \eqref{eq:decomp} 是恒等式：每辆车在仿真中均校验 $e_i-a_i=(b_i-a_i)+(c_i-b_i)+(d_i-c_i)+(e_i-d_i)$，分解不成立即报错。文献中常把入口等待与合流等待分开观察（本项目绘图即分解为入口等待 $w_i$ 与合流等待 $m_i$，两者均不含服务时间与放行通过时间）。
+
+设 $\mathcal{V}$ 为观察窗 $[600,4200)$ 内到达的车辆集合，则本文使用的统计指标为
+\begin{align}
+  \overline{T}(B) &= \frac{1}{|\mathcal{V}|}\sum_{i\in\mathcal{V}} t_i = \frac{1}{|\mathcal{V}|}\sum_{i\in\mathcal{V}}(e_i-a_i) && \text{（平均总时间，选优指标）}\\
+  \overline{W}_q &= \frac{1}{|\mathcal{V}|}\sum_{i\in\mathcal{V}}(b_i-a_i),\qquad
+  \overline{W}_m = \frac{1}{|\mathcal{V}|}\sum_{i\in\mathcal{V}}(d_i-c_i) && \text{（入口等待、合流等待）}\\
+  \tau &= \frac{\#\{\text{观察窗内离开的车辆}\}}{3600/3600} && \text{（吞吐量，辆/小时）}\\
+  Q &= \#\{\text{在 } 4200 \text{ 秒前一刻仍在系统内的车辆}\} && \text{（期末积压，辆）}
+\end{align}
+每辆车在观察窗内到达后一直跟踪到其离开，清空阶段的耗时同样计入 $t_i$；吞吐量包含预热期到达但在观察窗内离开的车辆。
+
+\subsection{最优标准与选优准则}
+
+原题把“最优”的定义留给建模者。本文采用如下准则：
+
+\begin{enumerate}[label=（\arabic*）,leftmargin=*]
+  \item \textbf{稳定性筛选}：候选配置 $B$ 必须满足长期容量可行条件（第 \ref{sec:theory} 节）：收费阶段平均服务率必须大于到达率，出口等效容量必须大于到达率，即 $\lambda<\min\{3600B/s,\ C(B)\}$（严格不等）。不满足者记为过载，只报告其有限观察时段的统计量，并明确标注，不将其推荐为长期配置。
+  \item \textbf{选优}：在每个车流量 $\lambda$ 与摩擦系数 $\alpha$ 下，取可行集合中使 $\overline{T}(B)$ 最小的 $B$ 为推荐配置 $B^\ast$；若若干 $B$ 的平均总时间精确相等，取较小的 $B$。比较使用未四舍五入的仿真值。
+  \item \textbf{无解情形}：可行集合为空时，该情景标记为“无可行方案（过载）”，不给出推荐，并报告容量瓶颈所在。
+\end{enumerate}
+
+这一标准把所有可行窗口数按平均延误等权比较，等价于“单位车辆平均损失时间最小”；它不包含成本，故第 \ref{sec:discussion} 节说明当收益差异极小时不宜过度解读排序。

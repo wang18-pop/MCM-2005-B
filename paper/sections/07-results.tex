@@ -1,0 +1,125 @@
+\section{结果与分析}
+\label{sec:results}
+
+本节的表与图全部来自正式数据：表格由 \texttt{paper/build\_tables.py} 从 \texttt{results/runs.csv}、\texttt{summary.csv}、\texttt{best.csv} 自动生成，图形由仓库中的 \texttt{figures/*.png} 引入；正文引用的数值均以宏的形式取自生成文件，未手工抄录。
+
+\subsection{\texorpdfstring{主情景 $\alpha=0.25$ 的窗口配置比较}{主情景 alpha=0.25 的窗口配置比较}}
+
+表 \ref{tab:main} 汇总了主情景下每个车流量档的 4 窗、8 窗与推荐扩窗方案的平均总时间。图 \ref{fig:total} 给出全部候选 $B\in\{4,\dots,12\}$ 的曲线。
+
+\begin{table}[htbp]
+\centering
+\caption{主情景（$\alpha=0.25$）下各车流量（辆/小时）的窗口配置与平均总时间（秒）。$\dagger$ 表示理论不可行（过载），其数值仅为有限观察时段的统计，不代表长期平均；$B^\ast$ 为可行集内平均总时间最小的扩窗配置，在给定候选集内即为全局推荐；差值为 $T(4)-T(B^\ast)$，正数表示扩窗更快。}
+\label{tab:main}
+\small
+\input{generated/tab-main.tex}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\paperfigure{total_time.png}{0.99}{}
+\caption{$\alpha=0.25$ 下不同车流量（辆/小时）的窗口数 $B$（个）与平均总时间（秒）：(a) 全部方案（对数纵轴）；(b) 可行方案放大（线性纵轴）。星标为推荐窗口数 $B^\ast$，叉号为理论不可行（过载）方案的有限时段统计。固定 $L=4$，$s=10$ 秒，$C_0=3600$ 辆/小时，每个点为 20 次配对重复的均值。}
+\label{fig:total}
+\end{figure}
+
+主要发现如下：
+\begin{itemize}[leftmargin=*]
+  \item \textbf{低峰（900、1350 辆/小时）}：4 窗均可行但并非最优。900 时 4 窗平均总时间 \TFourA{} 秒，推荐 $B^\ast=\BestA$ 的 \BestTA{} 秒，节省 \DiffA{} 秒；1350 时 4 窗 \TFourB{} 秒，推荐 $B^\ast=\BestB$ 的 \BestTB{} 秒，节省 \DiffB{} 秒。注意 8 窗在这两档并非最优（\TEightA{} 秒、\TEightB{} 秒，均略高于 $T(B^\ast)$）——合流摩擦使“多开窗口”在出口端产生可测的代价。
+  \item \textbf{高峰（1800、2400 辆/小时）}：4 窗入口收费能力仅 \LaneCap{} 辆/小时，严格小于需求，属过载（4 窗的平均总时间 \TFourC{} 秒、\TFourD{} 秒只是有限时段统计，带 $\dagger$，不得当作长期性能）。两档的推荐均为 $B^\ast=8$（此时本例恰好等于双倍车道示例 $2L$，但这只是给定候选集上的比较结果），平均总时间分别为 \BestTC{} 秒与 \BestTD{} 秒。
+  \item \textbf{3000 辆/小时}：所有候选中无长期可行方案。收费条件要求 $B\ge 9$，而出口条件要求 $B\le 7$（$\alpha=0.25$），两者矛盾；该行如实标为无可行方案与过载，而非给出某个“最快”的过载配置。
+  \item 总体形态：随 $B$ 增加，平均总时间先降后升，呈 U 形（图 \ref{fig:total}(b)）；最优 $B^\ast$ 随车流量增大而右移：900 为 \BestA，1350 为 \BestB，1800 与 2400 均为 \BestC{}。
+\end{itemize}
+
+\subsection{逐窗口明细：等待在入口与出口之间转移}
+\label{sec:detail}
+
+表 \ref{tab:detail} 列出 $\lambda=1800$ 与 $\lambda=3000$ 时每个窗口数的入口等待、合流等待、总时间、吞吐量与期末积压；图 \ref{fig:delay} 直观显示 4 窗与 8 窗的等待分解。
+
+\begin{table}[htbp]
+\centering
+\caption{主情景（$\alpha=0.25$）下 $\lambda=1800$ 与 $\lambda=3000$ 辆/小时逐窗口数明细（20 次配对重复均值）。总时间含收费服务（约 10 秒）与放行通过时间；吞吐量按观察窗实际离开折算；期末积压为 $4200$ 秒前一刻系统内车辆数；“理论可行”按 $\lambda<\min\{3600B/s, C(B)\}$ 判定。}
+\label{tab:detail}
+\footnotesize
+\input{generated/tab-detail.tex}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\paperfigure{delay_split.png}{0.99}{}
+\caption{$\alpha=0.25$ 下低峰（$\lambda=900$）与高峰（$\lambda=1800$，辆/小时）时 4 窗与 8 窗的等待时间分解（入口等待与合流等待，均不含收费服务时间，单位：秒）：(a) 低峰两方案均可行；(b) 高峰 4 窗入口过载（入口等待 \WaitCFour{} 秒），8 窗为推荐方案，插图放大短时等待。20 次配对重复均值。}
+\label{fig:delay}
+\end{figure}
+
+两个细节值得强调：
+\begin{enumerate}[label=（\arabic*）,leftmargin=*]
+  \item $\lambda=1800$ 时，4 窗的入口等待高达 \WaitCFour{} 秒，吞吐量只有 \ThrCFour{} 辆/小时（恰等于其入口能力 \LaneCap{}），期末积压 \BacklogCFour{} 辆，证实过载；8 窗时入口等待仅 \WaitCEight{} 秒、合流等待 \MergeCEight{} 秒，总时间 \TotalCEight{} 秒，吞吐量 \ThrCEight{} 辆/小时，积压 \BacklogCEight{} 辆。
+  \item $\lambda=3000$ 时，从 8 窗到 9 窗，入口等待从 \WaitEEight{} 秒降到 \WaitENine{} 秒，但合流等待从 \MergeEEight{} 秒升到 \MergeENine{} 秒，总时间反而从 \TotalEEight{} 秒升到 \TotalENine{} 秒；同时吞吐量随 $B$ 增大而下降（8 窗 \ThrEEight{} 辆/小时趋近出口容量 $C(8)=2880$，12 窗 \ThrEFour{} 附近进一步下滑）。“多开窗口”并没有消除延误，只是把等待从入口转移到出口。
+\end{enumerate}
+
+\subsection{配对差与近似 95\% 区间}
+
+对 4 窗可行且存在可行扩窗的情景（主情景下为 $\lambda=900$、$1350$），按种子 $s=42,\dots,61$ 配对计算 $d_s=T_4(s)-T_{B^\ast}(s)$，并用
+\begin{equation}
+  \bar d \ \pm\ t_{0.975,19}\cdot\frac{s_d}{\sqrt{20}},\qquad t_{0.975,19}=2.093
+\end{equation}
+给出近似 95\% 区间（表 \ref{tab:ci}）。$d_s>0$ 表示扩窗更快。
+
+\begin{table}[htbp]
+\centering
+\caption{主情景（$\alpha=0.25$）下 4 窗与推荐扩窗方案的平均总时间配对差 $T(4)-T(B^\ast)$ 及其近似 95\% 区间（秒，$n=20$ 个种子）。}
+\label{tab:ci}
+\small
+\input{generated/tab-ci.tex}
+\end{table}
+
+两档车流量的区间均整体大于零：900 时 $[\,\DiffLoA,\ \DiffHiA\,]$（均值 \DiffA{} 秒，$s_d=\DiffSdA$），1350 时 $[\,\DiffLoB,\ \DiffHiB\,]$（均值 \DiffB{} 秒，$s_d=\DiffSdB$），即在这两档上扩窗带来的时间收益在抽样波动下仍为正。但必须说明：$B^\ast$ 是在同一批 20 个种子数据上从候选集中选出来的，随后又用同一批数据比较，因此这些区间只作\emph{探索性}描述，且未做多重比较校正（若需同时比较多个窗口对，可依 Bonferroni 方法~\cite{nistbonferroni} 取更宽的临界值）；$\lambda=1800$ 与 $2400$ 因 4 窗理论不可行而未做差值区间（表中带 $\dagger$ 的“节省”只是有限时段的数值对比，不构成推荐依据）。
+
+\subsection{每车道一个窗口何时更优或更差}
+\label{sec:onebooth}
+
+这是原题第二问的直接回答。由第 \ref{sec:theory} 节，$B=L=4$ 时 $C(4)=C_0$ 不随 $\alpha$ 衰减，故 4 窗的可行性只取决于入口能力 $\lambda<3600\times4/10=\LaneCap$ 辆/小时。在正式网格中这对应 $\lambda=900$ 与 $1350$ 两档（$4$ 窗可行且与 $\alpha$ 无关），而 $\lambda\ge 1800$ 时 4 窗结构性过载。
+
+\textbf{正式网格的结论}：在 \ScenarioCount{} 个 $(\alpha,\lambda)$ 情景中，4 窗取得全局最短平均总时间的次数为 \FourIsBestCount；在 4 窗可行的情景里与其竞争的可行扩窗共 \PairTotal{} 对（按种子配对），其中 4 窗均值更快的只有 \PairNegCount{} 对——$\alpha=\PairNegAlpha$、$\lambda=\PairNegRate$ 时与 $B=\PairNegB$ 相比：$T(4)-T(12)=\PairNegDiff$ 秒，区间 $[\,\PairNegLo,\ \PairNegHi\,]$ 跨零，且该情景下 6 窗仍为全局最快。因此不能宣称 4 窗“胜出”。
+
+\textbf{极低流量的补充试验}（未写入正式三表，见 \texttt{results/verification.md}）：$\alpha=0.25$、$\lambda=300$ 辆/小时时，4 窗平均总时间 $11.103$ 秒，最好的扩窗（5 窗）$11.150$ 秒，配对差区间 $[-0.052,-0.042]$ 秒，换种子后仍为 $[-0.053,-0.028]$ 秒：此时 4 窗确实占优，但优势仅约 $0.05$ 秒。B 组的留出样本复验（种子 $82$–$181$、每流量 100 次，见 \texttt{results/robustness.md}）进一步给出：$300$、$350$、$400$ 辆/小时 4 窗仍最优（节省约 $0.048$、$0.033$、$0.015$ 秒），$450$ 辆/小时区间跨零难以区分，$500$ 至 $900$ 的每个测点均有扩窗方案更快。
+
+\textbf{机制解释}：低峰时入口几乎不排队，总时间中的可变部分主要是放行占用 $h(B)$。$\alpha>0$ 时 $h(B)$ 随 $B$ 递增（如 $\alpha=0.25$ 时 $h(4)=1.0$ 秒、$h(6)=1.125$ 秒、$h(8)=1.25$ 秒），故出口空闲时多开窗口反而略慢。B 组在 \texttt{robustness.md} 中用参数 $q\in[0,1]$ 刻画“空闲出口首车是否仍承担额外间隔 $\delta_B$”：$q=1$ 即本文模型；$q=0$ 时首车只按基础间隔 $h_0$ 通行，结论变为 4 窗在低峰也从不最优。临界值 $q^\ast=\max_{B>4,\ B\ \text{可行}}(1+D_B/\delta_B)$ 表明：$300$、$350$、$400$ 辆/小时 4 窗占优要求 $q$ 分别不低于约 $0.225$、$0.473$、$0.768$，而 $450$ 辆/小时已需 $q\ge 1.194$（$q$ 最大为 1，故扩窗更快）。可见“每车道一窗在低峰更优”并非仅由服务率与饱和流率决定，还依赖空闲出口的微观行为假设。
+
+\textbf{小结}：每车道一个窗口只在极低流量（约 $400$ 辆/小时以下、单窗负荷百辆级）可能略优于扩窗，且差异在百分之几秒量级，不足以支撑经济上的取舍；$\lambda=900$ 辆/小时时已明确劣于扩窗（慢 \DiffMagA{} 秒，约占总时间的 7\%）；$\lambda\ge 1800$ 辆/小时时则因入口收费能力不足而结构性过载，明显更差。
+
+\subsection{\texorpdfstring{合流摩擦 $\alpha$ 的敏感性}{合流摩擦 alpha 的敏感性}}
+\label{sec:sensitivity}
+
+表 \ref{tab:sens} 列出四个 $\alpha$ 下各车流量的推荐窗口数，图 \ref{fig:sens} 以热力图给出推荐 $B^\ast$ 与对应平均总时间。
+
+\begin{table}[htbp]
+\centering
+\caption{不同合流摩擦 $\alpha$ 与车流量（辆/小时）下的推荐窗口数 $B^\ast$（“无可行方案”表示可行集合为空）。固定 $L=4$，$s=10$ 秒，$C_0=3600$ 辆/小时，20 次配对重复。}
+\label{tab:sens}
+\small
+\input{generated/tab-sens.tex}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\paperfigure{sensitivity.png}{0.93}{}
+\caption{车流量 $\lambda$（辆/小时）与合流摩擦 $\alpha$ 下的推荐窗口数 $B^\ast$ 热力图（每格标注 $B^\ast$ 与平均总时间，单位：秒；无可行解以灰色斜线标注）。固定 $L=4$，$s=10$ 秒，$C_0=3600$ 辆/小时，20 次配对重复均值；$\alpha=0.25$ 为主情景。}
+\label{fig:sens}
+\end{figure}
+
+\begin{itemize}[leftmargin=*]
+  \item 随 $\alpha$ 增大，推荐窗口数整体左移：$\alpha=0$ 时为 10、12、12、12、12 窗（对应平均总时间 \SensTZeroA、\SensTZeroB、\SensTZeroC、\SensTZeroD、\SensTZeroE{} 秒）；$\alpha=0.125$ 时为 7、8、9、9、9 窗；$\alpha=0.25$ 时为 \SensMainA、\SensMainB、\SensMainC、\SensMainD、无可行；$\alpha=0.375$ 时同样为 6、7、8、8、无可行。合流摩擦越强，“多开窗口”的出口代价越大，最优窗口数越少。
+  \item $\lambda=3000$ 对 $\alpha$ 最敏感：$\alpha=0$ 时出口不再是约束，推荐 $B^\ast=\AZeroBestE$、平均总时间 \AZeroTE{} 秒；$\alpha=0.125$ 时可行集合缩小为 $\{9,10\}$，推荐 $B^\ast=\SensLowE$（\SensTLowE{} 秒）；$\alpha\ge0.25$ 时可行集合为空。这正是题面提示的“合流摩擦改变时结论会如何变化”。
+  \item $\alpha=0$ 下 $\lambda=900$ 的 10、11、12 窗平均总时间在显示精度内相同（$11.175466\ldots$ 秒）；B 组改用种子 62–81 复跑时该格变为 11 窗，领先仅约 $0.000154$ 秒——此类微小差异只应视为并列。
+  \item 若要在 $\lambda=3000$、$\alpha=0.25$ 下恢复“存在可行方案”，B 组在 \texttt{robustness.md} 中逐一放宽单个条件做了演算（100 次重复）：基础出口容量 $C_0>3937.5$ 辆/小时（取 4200，可行 9、10 窗，最快 9 窗，均时 $21.457$ 秒）；把 $\alpha$ 降到 $0.16$ 以下（取 0.125，最快 9 窗，均时 $26.667$ 秒）；把平均收费时间 $s$ 降到 $8.4$ 秒以下（取 8 秒，7 窗可行且最快，均时 $39.387$ 秒）。它们代表三种独立的改造方向，未假设成本可比；恰好越界只恢复理论稳定，不保证排队时间可接受。
+\end{itemize}
+
+\subsection{用独立样本复验推荐方案}
+
+为检查推荐不是在同一批数据上“选出来的偶然最优”，B 组先冻结用种子 42–61 得到的推荐表，再用\textbf{未参与选优}的种子 $82$–$181$（每个车流量 100 次重复，流量取 300 至 900 每 50 辆/小时一档，再加 1350、1800、2400、3000，共 17 档）各测 9 个窗口数，合计 15300 次运行。结果（\texttt{results/robustness.md}）：900、1350、1800、2400 的原推荐在新样本上仍是最快方案，领先第二名的时间分别为 $0.0338$、$0.0285$、$0.1575$、$0.8055$ 秒（同时区间均不跨零）；3000 仍无可行方案。可见主推荐并非过拟合，但 900 与 1350 两档领先第二名仅约 $0.03$ 秒，单凭时间排序不足以证明扩窗的经济合理性。
+
+B 组另在 \texttt{results/research/} 下做了不改动正式三表的扩展研究（有限出口缓冲、峰谷与成团到达、稳健选窗），可供进一步讨论：仅看小时总量无法判定一车道一窗是否更好（300 辆/小时均匀到达时选 4 窗，五辆成团到达时选 5 窗，且两批车辆数与收费样本完全相同）；平均 2400 辆/小时下，共享等待位 $K$ 为 0 或 1 时推荐 9 窗，$K\ge 2$ 或无限时推荐 8 窗；若事先不知道 $K$ 与峰形而以最坏情景的平均超额时间最小为目标，9 窗在 15 个情景中表现最好。这些扩展仅说明正式模型的结论对未建模因素敏感，正式结论仍以 \texttt{results/} 三张表为准。
+
+\subsection{过载情景的解释与限制}
+
+带 $\dagger$ 的过载数值（如 3000 辆/小时下 4 窗 \TFourE{} 秒、8 窗 \TEightE{} 秒）是在“从空系统开始、600 秒预热、观察 3600 秒”的有限时段内得到的统计量，此时系统尚未进入稳定状态、积压持续增长（例如 3000 辆/小时、4 窗的期末积压达 \BacklogEFour{} 辆），因此不能外推为长期平均，更不能作为推荐依据；其意义在于说明过载的严重程度与容量瓶颈位置。$\lambda=3000$、$\alpha\ge0.25$ 时瓶颈由容量约束决定，与随机种子无关——任何窗口数都不能同时满足入口与出口的严格不等式。

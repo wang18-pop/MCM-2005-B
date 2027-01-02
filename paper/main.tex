@@ -1,0 +1,64 @@
+% !TeX program = xelatex
+% 编译顺序（仓库根目录）：
+%   python paper/build_tables.py --final
+%   cd paper
+%   latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex
+\documentclass[11pt,a4paper,UTF8,fontset=fandol]{ctexart}
+
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,longtable,array}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelsep=quad}
+\setlength{\parskip}{0.25em}
+\setlength{\emergencystretch}{2em}
+
+\newif\ifdraftmode
+\input{generated/status.tex}
+\input{generated/macros.tex}
+
+% 缺图时在草稿里放占位框；正式模式由 build_tables.py --final 保证三张图存在
+\newcommand{\paperfigure}[3]{%
+  \IfFileExists{../figures/#1}{%
+    \includegraphics[width=#2\linewidth]{../figures/#1}%
+  }{%
+    \fbox{\parbox[c][0.28\linewidth][c]{#2\linewidth}{\centering 草稿：缺少图 \texttt{\detokenize{#1}}}}%
+  }%
+}
+
+\title{考虑出口合流拥堵的高速公路收费窗口配置优化}
+\author{MCM 2005 B 题三人协作小组}
+\date{}
+
+\begin{document}
+\maketitle
+
+\ifdraftmode
+\begin{center}
+\fbox{\textbf{草稿，实验待接入}}
+\end{center}
+\fi
+
+\input{sections/00-abstract.tex}
+
+\input{sections/01-intro.tex}
+\input{sections/02-assumptions.tex}
+\input{sections/03-symbols.tex}
+\input{sections/04-model.tex}
+\input{sections/05-theory.tex}
+\input{sections/06-experiment.tex}
+\input{sections/07-results.tex}
+\input{sections/08-discussion.tex}
+\input{sections/09-conclusion.tex}
+\input{sections/10-statement.tex}
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}
