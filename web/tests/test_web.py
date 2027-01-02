@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
+from src.batch import digest
 from web import create_app
 from web.data_loader import FIXTURES, ROOT
 
@@ -101,9 +102,14 @@ class WebTests(unittest.TestCase):
 
     def test_best_is_read_from_file(self):
         with scratch_directory() as folder:
-            shutil.copyfile(RESULTS / "summary.csv", folder / "summary.csv")
-            (folder / "best.csv").write_text(
-                "alpha,arrival_rate_vph,best_booths,status\n0.25,1800,7,ok\n", encoding="utf-8")
+            for name in ("summary.csv", "runs.csv"):
+                shutil.copyfile(RESULTS / name, folder / name)
+            best = folder / "best.csv"
+            rows = (RESULTS / "best.csv").read_text(encoding="utf-8")
+            best.write_text(rows.replace("0.25,1800,8,ok", "0.25,1800,7,ok"), encoding="utf-8")
+            manifest = json.loads((RESULTS / "manifest.json").read_bytes())
+            manifest["sha256_lf"]["best.csv"] = digest(best)
+            (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
             data = create_app(folder).test_client().get(QUERY).json
             self.assertEqual(data["best"]["best_booths"], 7)
 
@@ -185,6 +191,31 @@ class WebTests(unittest.TestCase):
                     self.assertEqual(r.json, {"error": "等待实验数据：缺少正式实验结果文件",
                                               "code": "DATA_MISSING"})
 
+    def test_invalid_manifest_rejects_summary_and_replay(self):
+        with scratch_directory() as folder:
+            for name in ("summary.csv", "best.csv", "runs.csv"):
+                shutil.copyfile(RESULTS / name, folder / name)
+            official = (RESULTS / "manifest.json").read_text(encoding="utf-8")
+            wrong_grid = json.loads(official)
+            wrong_grid["config"]["booth_grid"][0] = 4.0
+            client = create_app(folder).test_client()
+            for label, text in [("empty", "{}"), ("deep", "[" * 1200 + "]" * 1200),
+                                ("grid types", json.dumps(wrong_grid))]:
+                (folder / "manifest.json").write_text(text, encoding="utf-8")
+                with self.subTest(label=label), self.assertLogs("web.app", level="ERROR"):
+                    self.assertEqual(client.get("/api/config").json["data_status"], "invalid")
+                    self.assertIn("实验数据校验失败", client.get("/").get_data(as_text=True))
+                    for response in (client.get(QUERY), client.post(SIMULATE, json=DEFAULT)):
+                        self.assertEqual(response.status_code, 503)
+                        self.assertEqual(response.json["code"], "DATA_INVALID")
+
+    def test_fixture_directory_is_not_an_official_dataset(self):
+        client = create_app(FIXTURES).test_client()
+        self.assertEqual(client.get("/api/config").json["data_status"], "missing")
+        for response in (client.get(QUERY), client.post(SIMULATE, json=DEFAULT)):
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(response.json["code"], "DATA_MISSING")
+
     def test_explicit_demo(self):
         with scratch_directory() as tmp:
             client = create_app(Path(tmp)/"missing", demo_mode=True).test_client()
@@ -222,6 +253,9 @@ class FigureValidationTests(unittest.TestCase):
             self.assertNotEqual(run.returncode, 0)
             self.assertIn(reason, run.stderr)
             self.assertEqual(list(output.rglob("*.png")), [])
+
+    def test_two_tables_without_manifest(self):
+        self.check_failure("manifest.json")
 
     def test_font_unavailable(self):
         self.check_failure("中文字体", options=("--font-name", "NonexistentTollTestFont12345"))

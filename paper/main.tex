@@ -28,7 +28,11 @@
   \IfFileExists{../figures/#1}{%
     \includegraphics[width=#2\linewidth]{../figures/#1}%
   }{%
-    \fbox{\parbox[c][0.28\linewidth][c]{#2\linewidth}{\centering 草稿：缺少图 \texttt{\detokenize{#1}}}}%
+    \ifdraftmode
+      \fbox{\parbox[c][0.28\linewidth][c]{#2\linewidth}{\centering 草稿：缺少图 \texttt{\detokenize{#1}}}}%
+    \else
+      \PackageError{paper}{Missing figure #1}{Regenerate figures before compiling}%
+    \fi
   }%
 }
 
@@ -59,6 +63,9 @@
 \input{sections/10-statement.tex}
 
 \bibliographystyle{unsrt}
+\begingroup
+\raggedright
 \bibliography{references}
+\endgroup
 
 \end{document}

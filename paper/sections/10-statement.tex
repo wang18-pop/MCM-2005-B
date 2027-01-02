@@ -4,9 +4,9 @@
 \subsection{数据与图表来源}
 
 \begin{itemize}[leftmargin=*]
-  \item \textbf{仿真与数据}（B 角色）：\texttt{src/engine.py}、\texttt{src/batch.py} 生成 \texttt{results/runs.csv}（\NumRuns{} 行）、\texttt{results/summary.csv}（\NumSummary{} 行）、\texttt{results/best.csv}（\NumBest{} 行），以及 \texttt{results/manifest.json}（配置、命令、环境与三张表的 SHA-256）与 \texttt{results/verification.md}、\texttt{robustness.md}、\texttt{research/}。
+  \item \textbf{仿真与数据}（B 角色）：\texttt{src/engine.py}、\texttt{src/batch.py} 生成 \texttt{results/runs.csv}（\NumRuns{} 行）、\texttt{results/summary.csv}（\NumSummary{} 行）、\texttt{results/best.csv}（\NumBest{} 行），以及 \texttt{results/manifest.json}（配置、命令、环境与三张表的 SHA-256）。核验记录见 \texttt{results/verification.md}。留出试验由 \texttt{src.study} 运行，记录见 \texttt{results/robustness.md}。扩展数据由 \texttt{src.research} 生成。
   \item \textbf{图表}（C 角色）：\texttt{scripts/generate\_figures.py} 从正式 CSV 生成 \texttt{figures/total\_time.png}、\texttt{delay\_split.png}、\texttt{sensitivity.png}（300 dpi），交互网站 \texttt{web/} 与 \texttt{RUN.md} 共用同一批 CSV。
-  \item \textbf{论文表格与数字}（A 角色）：脚本 \texttt{paper/build\_tables.py} 只依赖 Python 标准库。它读取 \texttt{configs/} 下的配置与三张正式 CSV，校验行数、键唯一性、汇总与选优一致性、理论可行集合及清单哈希，随后自动生成 \texttt{paper/generated/} 下的全部表格与宏。正文不包含任何手工填写的实验数字。
+  \item \textbf{论文表格与数字}（A 角色）：脚本 \texttt{paper/build\_tables.py} 只依赖 Python 标准库。它读取 \texttt{configs/} 下的配置与三张正式 CSV，校验行数、键唯一性、汇总与选优一致性、理论可行集合及清单哈希，随后自动生成 \texttt{paper/generated/} 下的全部表格与宏。补充分析数字另据核验记录和扩展数据列出。
 \end{itemize}
 
 \subsection{复现命令}
@@ -20,7 +20,7 @@ latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex
 \end{verbatim}
 完整环境、批量实验、制图与网站启动命令见仓库根目录 \texttt{RUN.md}。
 
-\texttt{results/manifest.json} 记录了正式数据对应的仿真版本，即 B 角色已合并至 \texttt{main} 的提交 \texttt{75eedbc} 所包含的结果；三张图来自 C 角色已合并的提交 \texttt{a73ca4e}。
+\texttt{results/manifest.json} 记录了正式数据对应的仿真版本，三表最初来自提交 \texttt{c7dc082}，图形脚本来自提交 \texttt{a73ca4e}。本次按默认配置重新生成数据与图表。
 
 \subsection{实验版本与核对}
 
@@ -28,4 +28,4 @@ latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex
 
 \subsection{AI 辅助声明}
 
-按实验室要求如实记录：本项目允许 AI 辅助。A 角色的 LaTeX 源码、表格生成脚本与文字在 AI 编程助手协助下完成；B 角色的仿真程序、C 角色的网站与制图脚本亦在其会话中由 AI 协助完成。论文中的每个数值都由脚本从已提交的 CSV 生成并通过一致性校验（行数、均值/标准差复算、可行集合、SHA-256），未使用未经核验的数字或虚构文献；参考文献均为写作时实际访问核对过的公开来源。AI 未替代实验本身：全部结论均可按 \texttt{RUN.md} 的命令复跑验证。
+按实验室要求如实记录：本项目允许 AI 辅助。A 角色的 LaTeX 源码、表格生成脚本与文字在 AI 编程助手协助下完成；B 角色的仿真程序、C 角色的网站与制图脚本亦在其会话中由 AI 协助完成。最终集成阶段也使用 AI 辅助审查代码、核对数据与修订论文。正式结果表经行数、均值、样本标准差、可行集合及 SHA-256 核验。补充实验另按文中所列来源复算。

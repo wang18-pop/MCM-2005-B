@@ -13,7 +13,7 @@
   - **Windows**：系统自带 `Microsoft YaHei`（微软雅黑）或 `SimHei`（黑体），无需额外安装。
   - **macOS**：系统自带 `PingFang SC`。
   - **Linux**：请先安装思源黑体 / Noto CJK，例如 `sudo apt-get install -y fonts-noto-cjk`。
-- **LaTeX 环境**（仅最终编译 A 组中文论文需要）：TeX Live / MiKTeX（含 `xelatex`、`ctex`、`latexmk` 及中文字体）。
+- **LaTeX 环境**（仅最终编译 A 组中文论文需要）：TeX Live / MiKTeX（含 `xelatex`、`ctex`、`latexmk` 及中文字体）。源码指定 Fandol，先用 `kpsewhich FandolSong-Regular.otf` 检查。缺失时可从 [CTAN 归档](https://ctan.org/pkg/fandol) 取得六个 OTF 文件，放入个人 TeX 树的 fonts/opentype/fandol/ 后执行 `mktexlsr`。Windows 便携 TeX 建议解压在纯英文路径。
 
 ### 创建虚拟环境并安装依赖
 
@@ -38,37 +38,33 @@ python -m pip install -r requirements.txt
 
 ---
 
-## 2. 一键全流程复现命令
+## 2. 全流程复现
 
-以下命令应在仓库根目录依次执行（Windows 虚拟环境请用 `.\.venv\Scripts\python.exe` 替代 `python`）：
+若只看网站，用压缩包里已有的正式数据，装完依赖直接执行 `python -m web.app`。请先确认 `TOLL_DEMO_MODE` 未设置为 `1`。正式服务和制图脚本均校验三表、配置与仿真源码的清单，校验失败会拒绝提供结果。指定其他结果目录时也须提供三表与对应的 manifest.json。
+
+全量重建会替换数据、图片、表格和 PDF，请在独立副本中依次运行。每个目录同时只允许一个写入者，停止网站后再生成数据。若意外中断，重新执行对应生成命令并核验清单。Windows 下用 `.\.venv\Scripts\python.exe` 替换 `python`，建议先设置 `$env:PYTHONUTF8="1"`。下面的测试会读取生成物，故先做实验。
 
 ```bash
-# 1. 安装依赖（自动引用 -r src/requirements.txt 以及 Flask、matplotlib）
-python -m pip install -r requirements.txt
-
-# 2. 运行 B 组仿真与正式数据单元测试
-python -m unittest discover -s tests -v
-
-# 3. 复跑全量批量实验（生成 3600 行 runs.csv、180 行 summary.csv、20 行 best.csv）
-# 注意：该命令会覆盖 results/ 下正式数据；建议在干净临时副本中运行复现验证
+python -m pip check
 python -m src.batch --config configs/default.json --full
-
-# 4. 从正式 CSV 生成三张 300 dpi 论文图至 figures/
+python -m src.batch --config configs/default.json --demo
+python tests/crosscheck.py
+python -m src.research --run
+python -m src.research --check
+python -m src.research.contrasts
+python -m src.research.regret
+python -m src.study
 python scripts/generate_figures.py
-
-# 5. 运行 C 组网站、接口与制图校验单元测试
+python -m unittest discover -s tests -v
 python -m unittest discover -s web/tests -v
-
-# 6. 启动本地交互式仿真网站（仅监听 127.0.0.1:5000，关闭 debug）
+python paper/build_tables.py --final
+cd paper
+latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex
+cd ..
 python -m web.app
 ```
 
-可选核验（B 组独立交叉校验与扩展研究数据自检）：
-
-```bash
-python tests/crosscheck.py
-python -m src.research --check
-```
+`--demo` 只生成默认配置、种子 42 的真实轨迹，供测试对照。正常服务每次调用仿真引擎，不读取该文件或测试样例。`--run` 重新生成扩展研究的 10100、113、400 行数据，`--check` 只做校验。`src.study` 复算 15300 次留出试验。另见 [补充实验](results/verification.md)、[单因素恢复实验](results/robustness.md) 和 [有限缓冲研究](results/research/README.md) 中的复算步骤。网站运行时终端保持占用，按 Ctrl+C 停止。
 
 ---
 
@@ -106,9 +102,9 @@ python -m src.research --check
 
 ---
 
-## 5. A 组合入后的中文论文编译
+## 5. 中文论文编译
 
-待 A 角色分支 `feature/paper` 合入 `main` 后，在仓库根目录依次执行以下命令生成正式表格并编译 `paper/main.pdf`：
+三张正式图生成后，可单独执行以下命令。编译器使用 XeLaTeX 和 BibTeX。
 
 ```bash
 # 1. 从正式 CSV 生成论文结果表

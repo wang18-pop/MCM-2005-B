@@ -9,7 +9,7 @@
   "source_sha256_lf": {
     "configs/default.json": "b4ec294859f2482a111dda2c998fa955a4dc0362824b0c7e718314a0c78a26ca",
     "src/engine.py": "47fb7b6d06d882904b6c76ace24be2c505d4d9d51617aa91f78661d5a8a8b868",
-    "src/batch.py": "7d0175f19ee57240a466d99eaac298e1209063a3b43c963d360d3d447c2979fe",
+    "src/batch.py": "7ca01937e4379ef48f820c3ecf156a5b873e3fc0cd62411387e484ecbc6ee92e",
     "src/study.py": "7b23250f89a97fc36bc6698a14a80b33a645d8fe759c4adddd9ec380f530ffea",
     "src/research/model.py": "af45bd5c8d438de97defeb44860f00072e24416b57573e858b0504909b8c706a",
     "src/research/experiments.py": "bce6eb9c16de64ab04a19471a267f7016fd4e63cda9c9b07e052bb61fa505013",

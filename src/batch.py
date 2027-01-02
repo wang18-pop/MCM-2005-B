@@ -88,6 +88,30 @@ def digest(path):
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
+def source_hashes():
+    return {p.name: digest(p) for p in (Path(__file__), Path(__file__).with_name("engine.py"))}
+
+
+def verify_manifest(directory, config):
+    """Reject incomplete or stale official outputs, including interrupted publication."""
+    try:
+        manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+        # Dict equality conflates 4 and 4.0, but the scheduler needs integer booth IDs.
+        same_config = (isinstance(manifest, dict) and
+                       json.dumps(manifest.get("config"), sort_keys=True) == json.dumps(config, sort_keys=True))
+    except RecursionError as exc:
+        raise ValueError("manifest.json: excessive nesting") from exc
+    n = len(config["rate_grid"]) * len(config["alpha_grid"])
+    groups = n * len(config["booth_grid"])
+    rows = {"runs.csv": groups * config["repeats"], "summary.csv": groups, "best.csv": n}
+    if not same_config or manifest.get("version") != config["version"] or manifest.get("rows") != rows:
+        raise ValueError("manifest.json: inconsistent configuration or row counts")
+    if manifest.get("sha256_lf") != {name: digest(directory / name) for name in rows}:
+        raise ValueError("manifest.json: CSV hash mismatch")
+    if manifest.get("source_sha256_lf") != source_hashes():
+        raise ValueError("manifest.json: simulation source changed")
+
+
 def publish(tmp, out, names):
     # One writer. Replace the manifest last so interrupted sets can be detected.
     replaced = []
@@ -140,8 +164,7 @@ def main():
                             command=["python", "-m", "src.batch", "--config", str(args.config), "--full"],
                             python=platform.python_version(), system=platform.system(),
                             machine=platform.machine(), sha256_lf={k: digest(tmp / k) for k in files},
-                            source_sha256_lf={p.name: digest(p) for p in
-                                              (Path(__file__), Path(__file__).with_name("engine.py"))})
+                            source_sha256_lf=source_hashes())
             (tmp / name).write_text(json.dumps(data, allow_nan=False, indent=None if args.demo else 2)
                                     + "\n", encoding="utf-8", newline="\n")
             publish(tmp, out, files + [name])
