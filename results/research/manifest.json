@@ -1,0 +1,25 @@
+{
+  "command": "python -m src.research --run",
+  "python": "3.11.16",
+  "rows": {
+    "trials.csv": 10100,
+    "summary.csv": 113,
+    "capacity.csv": 400
+  },
+  "source_sha256_lf": {
+    "configs/default.json": "b4ec294859f2482a111dda2c998fa955a4dc0362824b0c7e718314a0c78a26ca",
+    "src/engine.py": "47fb7b6d06d882904b6c76ace24be2c505d4d9d51617aa91f78661d5a8a8b868",
+    "src/batch.py": "7d0175f19ee57240a466d99eaac298e1209063a3b43c963d360d3d447c2979fe",
+    "src/study.py": "7b23250f89a97fc36bc6698a14a80b33a645d8fe759c4adddd9ec380f530ffea",
+    "src/research/model.py": "af45bd5c8d438de97defeb44860f00072e24416b57573e858b0504909b8c706a",
+    "src/research/experiments.py": "bce6eb9c16de64ab04a19471a267f7016fd4e63cda9c9b07e052bb61fa505013",
+    "src/research/__main__.py": "e9f32f401886c9954f4607265b0b5464a85325c3cfce6017a8199efa5d5d5941",
+    "src/research/contrasts.py": "7e959785a27a86b52c708f10669a62f3fa774a6666ee5e0b8fbc982500cd6e40",
+    "src/research/regret.py": "abb8a5cfa4c9342ab01a22fc8440698ed09dfd3f56aee24aa5a2b003df57ee41"
+  },
+  "sha256_lf": {
+    "trials.csv": "c74b4dfe1dc661e5782eea631399d50ce7f95064b7935819d0ec65f23a77e7c4",
+    "summary.csv": "35e2b94f1b8d897d2f2066682234cdcc3ee3e1234235acd0cfc72df0116412ad",
+    "capacity.csv": "415ff877f0163f55bcf65d57fa509adbc11712baef3a7e3250f264e5063fba45"
+  }
+}
