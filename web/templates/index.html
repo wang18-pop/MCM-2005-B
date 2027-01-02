@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2005 MCM B 收费站窗口优化交互仿真台</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+{% if state == 'demo' %}<div class="banner">演示数据 · 仅供交互演示</div>{% endif %}
+<header>
+  <div class="wrap heading">
+    <span class="logo" data-icon="road"></span>
+    <h1>2005 MCM B 收费站窗口优化交互仿真台</h1>
+    <span class="source {{ state }}">{{ source }}</span>
+    <div class="scope">固定 L = {{ cfg.lanes }} 车道 · s = {{ cfg.service_time_s }} s · C₀ = {{ cfg.merge_capacity_vph }} 辆/小时 · 预热 {{ cfg.warmup_s }} s · 观察 [{{ cfg.warmup_s }}, {{ cfg.warmup_s + cfg.duration_s }}) s · 教学仿真未实测校准</div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="shortcuts" role="group" aria-label="快捷情景">
+    <strong data-icon="bolt">快捷情景</strong>
+    <button data-scene="1800,4,0.25" data-icon="cars">1800 · 4窗拥堵</button>
+    <button data-scene="1800,8,0.25" data-icon="check">1800 · 8窗推荐</button>
+    <button data-scene="3000,8,0.25" data-icon="alert">3000 · α=0.25 全过载</button>
+    <button data-scene="3000,12,0" data-icon="wind">3000 · α=0 无摩擦</button>
+  </div>
+  <div id="message" role="alert" {% if state != 'missing' %}hidden{% endif %}>等待实验数据：缺少正式实验结果文件</div>
+  <div class="dashboard">
+    <aside>
+      <section class="controls">
+        <div class="line">
+          <h2 data-icon="sliders">场景参数</h2>
+          <button class="text" id="reset" data-icon="reset">恢复默认</button>
+        </div>
+        <div class="field">
+          <div class="line"><strong>到达流量 λ</strong><small>辆/小时</small></div>
+          <div class="segments" role="group" aria-label="到达流量" id="arrival_rate_vph"></div>
+        </div>
+        <div class="field">
+          <div class="line"><label for="booths">收费窗口数 B</label><small>L = 4 固定</small></div>
+          <div class="step">
+            <button id="minus" aria-label="减少窗口">−</button>
+            <input id="booths" type="range" min="4" max="12" value="8">
+            <button id="plus" aria-label="增加窗口">+</button>
+            <output id="boothValue" for="booths">8</output>
+          </div>
+        </div>
+        <div class="field">
+          <strong>合流摩擦系数 α</strong>
+          <div class="segments" role="group" aria-label="合流摩擦系数" id="alpha"></div>
+        </div>
+        <div class="field">
+          <strong>播放速度</strong>
+          <div class="segments" role="group" aria-label="播放速度" id="speed"></div>
+        </div>
+        <div class="actions">
+          <button class="primary" id="toggle" disabled>运行</button>
+          <button id="restart" data-icon="replay" disabled>重播</button>
+        </div>
+      </section>
+      <section id="advice" aria-live="polite">
+        <div class="line"><h2 data-icon="target">选窗建议</h2><span id="badge" hidden></span></div>
+        <div class="decision">
+          <div><small>推荐窗口 B*</small><div id="best">—</div></div>
+          <div><small>当前瓶颈能力 / 流量（辆/小时）</small><div id="capacity">—</div></div>
+        </div>
+        <div id="reason" hidden></div>
+        <p id="comparison">{{ '等待实验数据' if state == 'missing' else '正在读取实验数据…' }}</p>
+      </section>
+    </aside>
+    <div class="visual">
+      <section class="replay">
+        <div class="line">
+          <h2 data-icon="video">车流回放</h2>
+          <span class="lights"><span><i class="idle"></i>窗口空闲</span><span><i class="stage2"></i>收费中</span></span>
+          <span id="clock" data-icon="clock"><output id="time">600.0 s</output></span>
+        </div>
+        <div class="hud">
+          {% for name in ['排队','收费','合流','驶离'] %}
+          <span><i class="stage{{ loop.index }}"></i>{{ name }}<b id="count{{ loop.index }}">—</b></span>
+          {% endfor %}
+        </div>
+        <canvas id="road" role="img" aria-label="4 条入口车道经共用队列进入收费窗口，合流后驶向 4 条出口车道"></canvas>
+        <div id="sample" hidden></div>
+        <div class="timeline">
+          <span>{{ cfg.warmup_s }} s</span>
+          <input type="range" aria-label="仿真时钟（秒）" min="{{ cfg.warmup_s }}" max="{{ cfg.warmup_s + cfg.duration_s }}" step="0.1" value="{{ cfg.warmup_s }}" id="timeline" disabled>
+          <span>{{ cfg.warmup_s + cfg.duration_s }} s</span>
+        </div>
+      </section>
+      <section class="metrics" id="single">
+        <div class="line"><h2 data-icon="pulse">单次回放，种子 42</h2><small id="singleNote"></small></div>
+        <dl></dl>
+      </section>
+      <section class="metrics" id="average">
+        <div class="line"><h2 data-icon="layers">20 次实验平均</h2><small id="sd"></small></div>
+        <dl></dl>
+      </section>
+    </div>
+  </div>
+  <div class="line compare-title"><h2 data-icon="chart">方案比较</h2><small id="context"></small></div>
+  <div class="charts" id="plots">
+    <section>
+      <h3>平均总时间对比 <small>秒 · 对数轴</small></h3>
+      <div class="legend"><span><i class="stage2"></i>可行</span><span><i class="striped"></i>过载</span><span><i class="stage4"></i>推荐</span></div>
+      <div id="totals" class="chart"></div>
+    </section>
+    <section>
+      <h3>等待时间分解 <small>秒 · 不含服务时间</small></h3>
+      <div class="legend"><span><i class="stage1"></i>入口等待</span><span><i class="stage3"></i>合流等待</span></div>
+      <div id="delays" class="chart"></div>
+    </section>
+  </div>
+  <section class="table-card" id="details">
+    <div class="line"><h3>方案明细</h3><small>点击图表或表格行切换窗口数并重播</small></div>
+    <div class="scroll" tabindex="0" aria-label="横向滚动查看方案">
+      <table>
+        <thead><tr>
+          <th>窗口数</th><th>入口等待 s</th><th>合流等待 s</th><th>平均总时间 s</th><th>标准差 s</th>
+          <th>吞吐量 辆/小时</th><th>期末积压 辆</th><th>瓶颈能力 辆/小时</th><th>状态</th>
+        </tr></thead>
+        <tbody id="plans"></tbody>
+      </table>
+    </div>
+    <p>总时间包含收费和放行。等待与总时间按观察期内到达的车辆统计，吞吐量按观察期内离开的车辆统计。过载结果仅反映有限时段。</p>
+  </section>
+</main>
+</body>
+</html>
