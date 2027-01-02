@@ -46,8 +46,13 @@ let config, params, request, speed = 15;
 
 async function getData(url, options) {
   const response = await fetch(url, options);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("服务响应格式异常（HTTP " + response.status + "）");
+  }
+  if (!response.ok) throw new Error(data.error || "请求失败（HTTP " + response.status + "）");
   return data;
 }
 

@@ -21,7 +21,7 @@ from matplotlib.ticker import NullFormatter, ScalarFormatter
 
 FONTS = (
     "Microsoft YaHei", "SimHei", "DengXian", "PingFang SC", "Noto Sans CJK SC",
-    "Source Han Sans SC", "WenQuanYi Micro Hei",
+    "Source Han Sans SC", "WenQuanYi Micro Hei", "Noto Sans CJK JP",
 )
 FONT_HELP = (
     "找不到可完整显示图中文字的中文字体。请在 Windows 安装 Microsoft YaHei 或 SimHei，"
@@ -47,7 +47,7 @@ def configure_style(requested):
             face = font_manager.get_font(path)
         except (ValueError, OSError, RuntimeError):
             continue
-        if all(face.get_char_index(ord(c)) for c in "收费窗口车流量合流等待时间过载推荐方案αλ×"):
+        if all(face.get_char_index(ord(c)) for c in "收费窗口车流量合流等待时间过载推荐方案αλ×→·"):
             break
     else:
         raise ValueError(FONT_HELP)

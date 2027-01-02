@@ -210,6 +210,8 @@ export function createReplay(onChange) {
     }
     ctx.setTransform(ratio,0,0,ratio,0,0);
     ctx.clearRect(0,0,width,height);
+    range.value = t;
+    clock.value = t.toFixed(1)+" s";
     if (!trace) {
       label(ctx,"等待回放数据",width/2,height/2);
       counts.forEach(c => c.textContent = "—");
@@ -226,8 +228,6 @@ export function createReplay(onChange) {
     }
     sample.hidden = !notices.length;
     sample.textContent = notices.join("；");
-    range.value = t;
-    clock.value = t.toFixed(1)+" s";
   }
 
   function pause() {

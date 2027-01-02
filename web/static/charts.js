@@ -11,6 +11,7 @@ function element(parent, tag, attrs, text) {
 
 function plot(container, rows, best, current, select, split) {
   const width = container.clientWidth;
+  if (width <= 60) return;
   const left = 39, base = 205, step = (width-left-7)/rows.length;
   const bar = Math.min(38,step*.62);
   container.replaceChildren();
@@ -27,7 +28,7 @@ function plot(container, rows, best, current, select, split) {
     element(pattern,"rect",{width:2,height:7,fill:"#dc2626"});
   }
   const value = r => split ? r.avg_wait_s+r.avg_merge_delay_s : r.avg_total_time_s;
-  const max = Math.max(...rows.map(value));
+  const max = Math.max(...rows.map(value), 1e-6);
   const unit = 10 ** Math.floor(Math.log10(max/4));
   const tick = Math.ceil(max/4/unit)*unit;
   const ticks = split ? [0,1,2,3,4].map(i => i*tick) :
