@@ -1,0 +1,31 @@
+\section{数据来源、复现与 AI 辅助声明}
+\label{sec:reproduce}
+
+\subsection{数据与图表来源}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{仿真与数据}（B 角色）：\texttt{src/engine.py}、\texttt{src/batch.py} 生成 \texttt{results/runs.csv}（\NumRuns{} 行）、\texttt{results/summary.csv}（\NumSummary{} 行）、\texttt{results/best.csv}（\NumBest{} 行），以及 \texttt{results/manifest.json}（配置、命令、环境与三张表的 SHA-256）与 \texttt{results/verification.md}、\texttt{robustness.md}、\texttt{research/}。
+  \item \textbf{图表}（C 角色）：\texttt{scripts/generate\_figures.py} 从正式 CSV 生成 \texttt{figures/total\_time.png}、\texttt{delay\_split.png}、\texttt{sensitivity.png}（300 dpi），交互网站 \texttt{web/} 与 \texttt{RUN.md} 共用同一批 CSV。
+  \item \textbf{论文表格与数字}（A 角色）：脚本 \texttt{paper/build\_tables.py} 只依赖 Python 标准库。它读取 \texttt{configs/} 下的配置与三张正式 CSV，校验行数、键唯一性、汇总与选优一致性、理论可行集合及清单哈希，随后自动生成 \texttt{paper/generated/} 下的全部表格与宏。正文不包含任何手工填写的实验数字。
+\end{itemize}
+
+\subsection{复现命令}
+
+在仓库根目录执行：
+\begin{verbatim}
+python paper/build_tables.py --check   # 只做数据校验
+python paper/build_tables.py --final   # 生成表格与数字
+cd paper
+latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex
+\end{verbatim}
+完整环境、批量实验、制图与网站启动命令见仓库根目录 \texttt{RUN.md}。
+
+\texttt{results/manifest.json} 记录了正式数据对应的仿真版本，即 B 角色已合并至 \texttt{main} 的提交 \texttt{75eedbc} 所包含的结果；三张图来自 C 角色已合并的提交 \texttt{a73ca4e}。
+
+\subsection{实验版本与核对}
+
+本文所用正式数据为约定 v1.0 网格（$L=4$、$B=4$–$12$、$\lambda\in\{900,1350,1800,2400,3000\}$、$\alpha\in\{0,0.125,0.25,0.375\}$、20 次重复、种子 42–61）。论文结论与 CSV 行键、图名的对应关系见 \texttt{paper/核对表.md}。
+
+\subsection{AI 辅助声明}
+
+按实验室要求如实记录：本项目允许 AI 辅助。A 角色的 LaTeX 源码、表格生成脚本与文字在 AI 编程助手协助下完成；B 角色的仿真程序、C 角色的网站与制图脚本亦在其会话中由 AI 协助完成。论文中的每个数值都由脚本从已提交的 CSV 生成并通过一致性校验（行数、均值/标准差复算、可行集合、SHA-256），未使用未经核验的数字或虚构文献；参考文献均为写作时实际访问核对过的公开来源。AI 未替代实验本身：全部结论均可按 \texttt{RUN.md} 的命令复跑验证。
